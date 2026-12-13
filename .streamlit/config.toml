@@ -1,0 +1,8 @@
+# Save as .streamlit/config.toml in your project root.
+# Pins a light theme so the custom CSS in app.py has consistent contrast.
+[theme]
+base = "light"
+primaryColor = "#0F3D3E"
+backgroundColor = "#F4F6F5"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1B2524"
