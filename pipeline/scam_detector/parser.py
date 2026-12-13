@@ -1,5 +1,6 @@
-from typing import Dict, Any
-from utils import get_logger, extract_json_from_text
+from typing import Any
+
+from utils import extract_json_from_text, get_logger
 
 logger = get_logger(__name__)
 
@@ -7,7 +8,7 @@ logger = get_logger(__name__)
 class OutputParser:
     """Parses LLM output into structured format."""
 
-    def parse_llm_output(self, llm_output: str) -> Dict[str, Any]:
+    def parse_llm_output(self, llm_output: str) -> dict[str, Any]:
         """
         Extract and parse JSON structure from LLM response.
 

@@ -1,5 +1,5 @@
-from typing import Optional
-from llm.client import LLMClient
+
+from llm.client import LLMClient, LLMServiceError
 from utils import get_logger
 
 logger = get_logger(__name__)
@@ -8,7 +8,7 @@ logger = get_logger(__name__)
 class LLMExecutor:
     """Executes prompts using the LLM client."""
 
-    def __init__(self, model: Optional[str] = None) -> None:
+    def __init__(self, model: str | None = None) -> None:
         """
         Initialize the LLM executor.
 
@@ -36,6 +36,6 @@ class LLMExecutor:
             response = self.llm.call(prompt)
             logger.info(f"LLM execution successful, response length: {len(response)}")
             return response
-        except Exception as e:
-            logger.error(f"LLM execution failed: {str(e)}")
+        except LLMServiceError as e:
+            logger.error(f"LLM execution failed: {e!s}")
             raise

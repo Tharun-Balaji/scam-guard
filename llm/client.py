@@ -1,12 +1,18 @@
 """LLM Client for Google Gemini API with retry logic."""
 
-from config import GEMINI_API_KEY, DEFAULT_MODEL, MAX_RETRIES, RETRY_DELAY
-from utils import get_logger
 import time
-from google import genai
 
+from google import genai
+from google.genai.errors import APIError
+
+from config import DEFAULT_MODEL, GEMINI_API_KEY, MAX_RETRIES, RETRY_DELAY
+from utils import get_logger
 
 logger = get_logger(__name__)
+
+
+class LLMServiceError(RuntimeError):
+    """Raised when the Gemini service cannot produce a response."""
 
 
 class LLMClient:
@@ -30,12 +36,14 @@ class LLMClient:
                 if response and response.text:
                     return response.text.strip()
                 else:
-                    raise Exception("Empty response received")
+                    raise LLMServiceError("Empty response received")
 
-            except Exception as e:
+            except (APIError, TimeoutError, OSError, RuntimeError, ValueError) as e:
                 if attempt == self.max_retries:
-                    raise Exception(
+                    raise LLMServiceError(
                         f"API call failed after {self.max_retries + 1} attempts: {e}"
-                    )
+                    ) from e
 
                 time.sleep(self.retry_delay * (2**attempt))
+
+        raise RuntimeError("LLM call failed before producing a response")

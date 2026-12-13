@@ -1,8 +1,11 @@
-from typing import List, Dict, Any
+from typing import Any
+
+from llm.client import LLMServiceError
+from utils import get_logger
+
 from .builder import build_prompt
 from .executor import LLMExecutor
 from .parser import OutputParser
-from utils import get_logger
 
 logger = get_logger(__name__)
 
@@ -17,7 +20,7 @@ class ScamDetector:
         self.strategy = strategy
         logger.info(f"Initialized ScamDetector with strategy: {self.strategy}")
 
-    def detect(self, message: str) -> Dict[str, Any]:
+    def detect(self, message: str) -> dict[str, Any]:
         """Runs scam detection on a single message."""
         logger.info(f"Starting detection for message length: {len(message)}")
         try:
@@ -31,23 +34,23 @@ class ScamDetector:
             )
             return parsed_result
 
-        except Exception as e:
+        except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
             logger.error(f"Detection pipeline failed: {e}")
             # Re-raise the exception to be handled by the caller (UI layer)
             raise
 
-    def detect_batch(self, messages: List[str]) -> List[Dict[str, Any]]:
+    def detect_batch(self, messages: list[str]) -> list[dict[str, Any]]:
         """Runs scam detection on a list of messages."""
         total_messages = len(messages)
         logger.info(f"Starting batch detection for {total_messages} messages.")
 
-        results: List[Dict[str, Any]] = []
+        results: list[dict[str, Any]] = []
 
         for i, message in enumerate(messages):
             try:
                 result = self.detect(message)
                 results.append(result)
-            except Exception as e:
+            except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
                 logger.warning(
                     f"Failed to process message {i + 1}/{total_messages}: {e}"
                 )

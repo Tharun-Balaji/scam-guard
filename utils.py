@@ -1,6 +1,6 @@
+import json
 import logging
 import re
-import json
 from pathlib import Path
 
 
@@ -26,7 +26,7 @@ def extract_json_from_text(text: str) -> dict:
         return {}
 
 
-def load_file(file_path: str) -> str:
+def load_file(file_path: str | Path) -> str:
     """Load and return file contents as string."""
     return Path(file_path).read_text().strip()
 

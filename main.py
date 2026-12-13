@@ -1,5 +1,7 @@
-from pathlib import Path
 import sys
+from pathlib import Path
+
+from llm.client import LLMServiceError
 from pipeline.scam_detector.detector import ScamDetector
 from utils import get_logger
 
@@ -23,7 +25,7 @@ def main():
         print(f"Test Message: {test_msg}")
         print(f"Detection Result: {result}")
 
-    except Exception as e:
+    except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
         logger.error(f"Detection failed: {e}")
         print(f"Error: {e}")
 

@@ -1,9 +1,11 @@
-import pandas as pd
-from tqdm import tqdm
 import argparse
 
-from pipeline.scam_detector.detector import ScamDetector
+import pandas as pd
+from tqdm import tqdm
+
 from config import TEXT_COLUMNS
+from llm.client import LLMServiceError
+from pipeline.scam_detector.detector import ScamDetector
 
 
 def calculate_metrics(actual_labels, predicted_labels):
@@ -136,7 +138,7 @@ def evaluate_model(dataset_path, limit=None, verbose=False, batch_size=10):
 
             predicted_labels.extend(batch_predicted)
 
-        except Exception as e:
+        except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
             print(f"Error processing batch {i // batch_size + 1}: {e}")
             # Add fallback predictions for failed batch
             predicted_labels.extend(["Uncertain"] * len(batch_messages))

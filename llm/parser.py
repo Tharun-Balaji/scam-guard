@@ -1,5 +1,5 @@
+
 from pydantic import BaseModel, Field, ValidationError
-from typing import List
 
 
 class ScamDetectionOutput(BaseModel):
@@ -8,7 +8,7 @@ class ScamDetectionOutput(BaseModel):
         ..., description="Step-by-step analysis of why the label was assigned"
     )
     intent: str = Field(..., description="Short description of the user's intent")
-    risk_factors: List[str] = Field(
+    risk_factors: list[str] = Field(
         ..., description="List of red flags identified in the message"
     )
 
@@ -29,4 +29,4 @@ def validate_output(response: dict) -> ScamDetectionOutput:
     try:
         return ScamDetectionOutput(**response)
     except ValidationError as e:
-        raise ValueError(f"LLM output failed schema validation: {str(e)}")
+        raise ValueError(f"LLM output failed schema validation: {e!s}")
