@@ -1,3 +1,8 @@
+install python in windows
+```powershell
+winget install -e --id Python.Python.3.13 --version 3.13.17
+```
+
 
 windows command to create venv
 ```powershell
