@@ -26,6 +26,7 @@ to install development tools
 
 to format and lint python files
 ```powershell
+.\.venv\Scripts\python.exe -m isort .
 .\.venv\Scripts\python.exe -m black .
 .\.venv\Scripts\python.exe -m flake8 .
 ```
