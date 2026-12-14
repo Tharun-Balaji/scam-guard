@@ -36,13 +36,13 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent
 sys.path.append(str(project_root))
 
-import pandas as pd
-from pandas.errors import EmptyDataError, ParserError
+import pandas as pd  # noqa: E402
+from pandas.errors import EmptyDataError, ParserError  # noqa: E402
 
-import streamlit as st
-from evaluate import calculate_metrics
-from llm.client import LLMServiceError
-from pipeline.scam_detector.detector import ScamDetector
+import streamlit as st  # noqa: E402
+from evaluate import calculate_metrics  # noqa: E402
+from llm.client import LLMServiceError  # noqa: E402
+from pipeline.scam_detector.detector import ScamDetector  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -205,8 +205,18 @@ def render_verdict(label: str) -> None:
     ``role="status"`` makes screen readers announce the result when it appears.
     """
     styles = {
-        "Scam": ("scam", "⚠️", "Likely a scam", "Do not click links or share personal details."),
-        "Not Scam": ("safe", "✅", "Likely not a scam", "No strong scam signals were found."),
+        "Scam": (
+            "scam",
+            "⚠️",
+            "Likely a scam",
+            "Do not click links or share personal details.",
+        ),
+        "Not Scam": (
+            "safe",
+            "✅",
+            "Likely not a scam",
+            "No strong scam signals were found.",
+        ),
     }
     css_class, icon, title, sub = styles.get(
         label, ("unsure", "❓", "Uncertain", "Treat this message with caution.")
@@ -269,7 +279,9 @@ def load_and_validate_csv(uploaded_file):
             )
             return None, None, errors, warnings
     except EmptyDataError:
-        errors.append("The file is empty. Upload a CSV with a header row and at least one message.")
+        errors.append(
+            "The file is empty. Upload a CSV with a header row and at least one message."
+        )
         return None, None, errors, warnings
     except ParserError as exc:
         errors.append(
@@ -286,7 +298,9 @@ def load_and_validate_csv(uploaded_file):
         return None, None, errors, warnings
 
     if df.empty:
-        errors.append("The file has a header row but no data rows. Add at least one message.")
+        errors.append(
+            "The file has a header row but no data rows. Add at least one message."
+        )
         return None, None, errors, warnings
 
     # 3. Normalise headers so "Text", " label " etc. are accepted
@@ -317,7 +331,9 @@ def load_and_validate_csv(uploaded_file):
             f"{dropped} row(s) with an empty message or label were skipped."
         )
     if df.empty:
-        errors.append("Every row is missing a message or a label. Fill in both columns and try again.")
+        errors.append(
+            "Every row is missing a message or a label. Fill in both columns and try again."
+        )
         return None, None, errors, warnings
 
     df = df.reset_index(drop=True)
@@ -375,12 +391,19 @@ with tab1:
 
     if submitted:
         if not user_input.strip():
-            st.warning("The message box is empty. Paste a message above, then select Analyze message.")
+            st.warning(
+                "The message box is empty. Paste a message above, then select Analyze message."
+            )
         else:
             try:
                 with st.spinner("Analyzing message..."):
                     result = detector.detect(user_input)
-            except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as exc:
+            except (
+                LLMServiceError,
+                RuntimeError,
+                ValueError,
+                NotImplementedError,
+            ) as exc:
                 st.error(
                     "The analysis failed. Check your connection and try again. "
                     "If it keeps happening, the detector service may be unavailable."
@@ -403,9 +426,14 @@ with tab1:
                         items = "".join(f"<li>{esc(f)}</li>" for f in risk_factors)
                         render_card("Risk factors", f"<ul>{items}</ul>")
                     else:
-                        render_card("Risk factors", "<p>No specific risk factors were reported.</p>")
+                        render_card(
+                            "Risk factors",
+                            "<p>No specific risk factors were reported.</p>",
+                        )
 
-                with st.expander("How the detector reached this result", expanded=False):
+                with st.expander(
+                    "How the detector reached this result", expanded=False
+                ):
                     st.markdown(reasoning)
 
 # ---------------------------------------------------------------------------
@@ -448,9 +476,12 @@ with tab2:
             # Preview with label balance, which helps interpret accuracy
             with st.expander("Preview data", expanded=False):
                 st.dataframe(df.head(), use_container_width=True)
-                st.caption("Label counts: " + ", ".join(
-                    f"{k}: {v}" for k, v in df[LABEL_COLUMN].value_counts().items()
-                ))
+                st.caption(
+                    "Label counts: "
+                    + ", ".join(
+                        f"{k}: {v}" for k, v in df[LABEL_COLUMN].value_counts().items()
+                    )
+                )
 
             limit = st.number_input(
                 "Number of messages to evaluate",
@@ -469,7 +500,12 @@ with tab2:
                         predicted_results = detector.detect_batch(messages)
                         predicted_labels = [r["label"] for r in predicted_results]
                         results = calculate_metrics(actual_labels, predicted_labels)
-                except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as exc:
+                except (
+                    LLMServiceError,
+                    RuntimeError,
+                    ValueError,
+                    NotImplementedError,
+                ) as exc:
                     st.error(
                         "The evaluation stopped before finishing. Try a smaller number of "
                         "messages, or check your connection and try again."
@@ -486,7 +522,11 @@ with tab2:
                             "predicted": predicted_labels,
                             # Words instead of colour so the result is accessible
                             "result": [
-                                "Correct" if a.strip().lower() == p.strip().lower() else "Wrong"
+                                (
+                                    "Correct"
+                                    if a.strip().lower() == p.strip().lower()
+                                    else "Wrong"
+                                )
                                 for a, p in zip(actual_labels, predicted_labels)
                             ],
                         }

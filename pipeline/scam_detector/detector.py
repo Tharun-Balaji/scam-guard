@@ -50,7 +50,12 @@ class ScamDetector:
             try:
                 result = self.detect(message)
                 results.append(result)
-            except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
+            except (
+                LLMServiceError,
+                RuntimeError,
+                ValueError,
+                NotImplementedError,
+            ) as e:
                 logger.warning(
                     f"Failed to process message {i + 1}/{total_messages}: {e}"
                 )

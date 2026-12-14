@@ -15,6 +15,17 @@ source .venv/Scripts/activate
 ```
 
 to install dependencies
-```bash
-python -m pip install -r requirements.txt
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+to install development tools
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+to format and lint python files
+```powershell
+.\.venv\Scripts\python.exe -m black .
+.\.venv\Scripts\python.exe -m flake8 .
 ```
