@@ -1,3 +1,4 @@
+import secrets
 from pathlib import Path
 
 from utils import load_file
@@ -14,9 +15,10 @@ def load_prompt(filename: str) -> str:
 
 # Available prompt templates
 PROMPT = load_prompt("react.md")  # <-- Edit this to use different prompts
+GMAIL_PROMPT = load_prompt("gmail.md")
 
 
-def generate_prompt(user_input: str) -> str:
+def generate_prompt(user_input: str, source: str = "default") -> str:
     """
     Generate a prompt for scam detection - choose your strategy here!
 
@@ -33,5 +35,14 @@ def generate_prompt(user_input: str) -> str:
     Returns:
         A formatted prompt string ready for LLM execution
     """
-    template = PROMPT
-    return f"{template}\n\nUser Message:\n{user_input.strip()}"
+    if source == "default":
+        return f"{PROMPT}\n\nUser Message:\n{user_input.strip()}"
+    if source == "gmail":
+        boundary = f"UNTRUSTED_EMAIL_{secrets.token_hex(16)}"
+        return (
+            f"{GMAIL_PROMPT}\n\n"
+            f"<{boundary}>\n"
+            f"{user_input.strip()}\n"
+            f"</{boundary}>"
+        )
+    raise ValueError(f"Unsupported prompt source: {source}")

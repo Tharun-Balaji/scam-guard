@@ -4,6 +4,8 @@ import time
 
 from google import genai
 from google.genai.errors import APIError
+from google.genai.types import GenerateContentConfig
+from pydantic import BaseModel, ValidationError
 
 from config import DEFAULT_MODEL, GEMINI_API_KEY, MAX_RETRIES, RETRY_DELAY
 from utils import get_logger
@@ -47,3 +49,30 @@ class LLMClient:
                 time.sleep(self.retry_delay * (2**attempt))
 
         raise RuntimeError("LLM call failed before producing a response")
+
+    def call_structured(self, prompt: str, output_schema: type[BaseModel]) -> BaseModel:
+        """Request and validate structured JSON, retrying once if its shape is invalid."""
+        config = GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=output_schema,
+        )
+
+        for attempt in range(2):
+            response_text = self.call(prompt, config=config)
+            try:
+                return output_schema.model_validate_json(response_text)
+            except ValidationError:
+                if attempt == 1:
+                    return output_schema(
+                        label="Uncertain",
+                        reasoning="The model returned an invalid response twice.",
+                        intent="Could not determine",
+                        risk_factors=["invalid_model_output"],
+                    )
+
+                prompt = (
+                    f"{prompt}\n\n"
+                    "Return only valid JSON matching the required response schema."
+                )
+
+        raise RuntimeError("Structured LLM call ended without a result")

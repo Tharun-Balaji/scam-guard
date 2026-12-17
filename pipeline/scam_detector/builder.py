@@ -3,7 +3,7 @@
 from llm.prompts import generate_prompt
 
 
-def build_prompt(message: str, strategy: str = "react") -> str:
+def build_prompt(message: str, strategy: str = "react", source: str = "default") -> str:
     """
     Build a prompt for the given message based on strategy.
 
@@ -14,7 +14,9 @@ def build_prompt(message: str, strategy: str = "react") -> str:
     Returns:
         A formatted prompt string ready for LLM execution
     """
-    if strategy == "react":
-        return generate_prompt(message)
+    if strategy == "react" and source in {"default", "gmail"}:
+        return generate_prompt(message, source=source)
     else:
+        if source not in {"default", "gmail"}:
+            raise ValueError(f"Unsupported prompt source: {source}")
         raise NotImplementedError(f"Strategy '{strategy}' is not supported yet.")

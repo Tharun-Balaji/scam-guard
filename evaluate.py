@@ -3,7 +3,7 @@ import argparse
 import pandas as pd
 from tqdm import tqdm
 
-from config import TEXT_COLUMNS
+from config import PROJECT_ROOT, TEXT_COLUMNS
 from llm.client import LLMServiceError
 from pipeline.scam_detector.detector import ScamDetector
 
@@ -73,7 +73,70 @@ def calculate_metrics(actual_labels, predicted_labels):
     }
 
 
-def evaluate_model(dataset_path, limit=None, verbose=False, batch_size=10):
+def _normalize_gmail_label(label):
+    normalized = str(label).strip().lower()
+    labels = {"scam": "Scam", "not scam": "Not Scam", "uncertain": "Uncertain"}
+    if normalized not in labels:
+        raise ValueError(f"Unsupported Gmail evaluation label: {label}")
+    return labels[normalized]
+
+
+def calculate_gmail_metrics(actual_labels, predicted_labels):
+    """Calculate Gmail evaluation metrics without retaining message content."""
+    if len(actual_labels) != len(predicted_labels):
+        raise ValueError("Actual and predicted Gmail label counts must match.")
+    labels = ["Scam", "Not Scam", "Uncertain"]
+    actual = [_normalize_gmail_label(label) for label in actual_labels]
+    predicted = [_normalize_gmail_label(label) for label in predicted_labels]
+    confusion = {label: {prediction: 0 for prediction in labels} for label in labels}
+
+    for actual_label, predicted_label in zip(actual, predicted):
+        confusion[actual_label][predicted_label] += 1
+
+    total = len(actual)
+    correct = sum(confusion[label][label] for label in labels)
+    class_metrics = {}
+    for label in labels:
+        true_positive = confusion[label][label]
+        false_positive = sum(
+            confusion[other][label] for other in labels if other != label
+        )
+        false_negative = sum(
+            confusion[label][other] for other in labels if other != label
+        )
+        precision = (
+            true_positive / (true_positive + false_positive) * 100
+            if true_positive + false_positive
+            else 0
+        )
+        recall = (
+            true_positive / (true_positive + false_negative) * 100
+            if true_positive + false_negative
+            else 0
+        )
+        class_metrics[label] = {
+            "precision": round(precision, 2),
+            "recall": round(recall, 2),
+        }
+
+    missed_scams = [
+        {"row": index + 1, "predicted": predicted_label}
+        for index, (actual_label, predicted_label) in enumerate(zip(actual, predicted))
+        if actual_label == "Scam" and predicted_label != "Scam"
+    ]
+    return {
+        "total": total,
+        "correct": correct,
+        "accuracy": round(correct / total * 100, 2) if total else 0.0,
+        "class_metrics": class_metrics,
+        "confusion_matrix": confusion,
+        "missed_scams": missed_scams,
+    }
+
+
+def evaluate_model(
+    dataset_path, limit=None, verbose=False, batch_size=10, source="default"
+):
     """Load dataset, run predictions, and evaluate performance."""
     # Load the dataset
     try:
@@ -123,7 +186,7 @@ def evaluate_model(dataset_path, limit=None, verbose=False, batch_size=10):
 
         try:
             # Process batch
-            batch_results = detector.detect_batch(batch_messages)
+            batch_results = detector.detect_batch(batch_messages, source=source)
             batch_predicted = [
                 result.get("label", "Uncertain") for result in batch_results
             ]
@@ -132,21 +195,59 @@ def evaluate_model(dataset_path, limit=None, verbose=False, batch_size=10):
                 for j, (msg, true_label, pred_label) in enumerate(
                     zip(batch_messages, batch_actual, batch_predicted)
                 ):
-                    print(f"\nMessage {i + j + 1}: {msg[:50]}...")
+                    if source == "gmail":
+                        print(f"\nEmail row {i + j + 1}")
+                    else:
+                        print(f"\nMessage {i + j + 1}: {msg[:50]}...")
                     print(f"  True: {true_label}")
                     print(f"  Predicted: {pred_label}")
 
             predicted_labels.extend(batch_predicted)
 
         except (LLMServiceError, RuntimeError, ValueError, NotImplementedError) as e:
-            print(f"Error processing batch {i // batch_size + 1}: {e}")
+            if source == "gmail":
+                print(f"Error processing Gmail batch {i // batch_size + 1}.")
+            else:
+                print(f"Error processing batch {i // batch_size + 1}: {e}")
             # Add fallback predictions for failed batch
             predicted_labels.extend(["Uncertain"] * len(batch_messages))
 
     print("\nEvaluation complete.")
 
     # Calculate and print the final metrics
-    metrics = calculate_metrics(actual_labels, predicted_labels)
+    if source == "gmail":
+        metrics = calculate_gmail_metrics(actual_labels, predicted_labels)
+        print("\n" + "=" * 50)
+        print(" GMAIL PHISHING EVALUATION RESULTS")
+        print("=" * 50)
+        print(f"  Total Emails: {metrics['total']}")
+        print(f"  Correct Predictions: {metrics['correct']}")
+        print(f"  Overall Accuracy: {metrics['accuracy']}%")
+        print("\n  PER-CLASS PRECISION / RECALL:")
+        for label, class_metrics in metrics["class_metrics"].items():
+            print(
+                f"    {label}: precision {class_metrics['precision']}%, "
+                f"recall {class_metrics['recall']}%"
+            )
+        print("\n  CONFUSION MATRIX (actual rows, predicted columns):")
+        print("    " + " | ".join(["Actual"] + ["Scam", "Not Scam", "Uncertain"]))
+        for label, predictions in metrics["confusion_matrix"].items():
+            predicted_labels = ["Scam", "Not Scam", "Uncertain"]
+            print(
+                "    "
+                + " | ".join(
+                    [label]
+                    + [str(predictions[prediction]) for prediction in predicted_labels]
+                )
+            )
+        print("\n  MISSED SCAMS (row number and predicted label only):")
+        if metrics["missed_scams"]:
+            for missed in metrics["missed_scams"]:
+                print(f"    Row {missed['row']}: predicted {missed['predicted']}")
+        else:
+            print("    None")
+        print("=" * 50)
+        return metrics
 
     print("\n" + "=" * 50)
     print(" MODEL EVALUATION RESULTS")
@@ -167,7 +268,17 @@ def evaluate_model(dataset_path, limit=None, verbose=False, batch_size=10):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate the Scam Detection System.")
-    parser.add_argument("dataset", help="Path to the labeled dataset (CSV file).")
+    parser.add_argument(
+        "dataset",
+        nargs="?",
+        help="Path to the labeled dataset (defaults to gmail_eval.csv with --source gmail).",
+    )
+    parser.add_argument(
+        "--source",
+        choices=["default", "gmail"],
+        default="default",
+        help="Detection prompt source (default: existing scam detector).",
+    )
     parser.add_argument(
         "--limit", type=int, help="Limit evaluation to the first N messages."
     )
@@ -184,4 +295,16 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    evaluate_model(args.dataset, args.limit, args.verbose, args.batch_size)
+    if args.dataset is None:
+        if args.source != "gmail":
+            parser.error("dataset is required unless --source gmail is selected")
+        dataset_path = PROJECT_ROOT / "gmail_eval.csv"
+    else:
+        dataset_path = args.dataset
+    evaluate_model(
+        dataset_path,
+        args.limit,
+        args.verbose,
+        args.batch_size,
+        source=args.source,
+    )

@@ -1,4 +1,5 @@
 from llm.client import LLMClient, LLMServiceError
+from llm.gmail_output import GmailDetectionOutput
 from utils import get_logger
 
 logger = get_logger(__name__)
@@ -38,3 +39,13 @@ class LLMExecutor:
         except LLMServiceError as e:
             logger.error(f"LLM execution failed: {e!s}")
             raise
+
+    def execute_structured(self, prompt: str) -> dict[str, object]:
+        """Execute the Gmail prompt using its validated response schema."""
+        logger.info("Executing structured Gmail classification")
+        try:
+            result = self.llm.call_structured(prompt, GmailDetectionOutput)
+            return result.model_dump()
+        except LLMServiceError as exc:
+            logger.error("Structured Gmail classification failed")
+            raise LLMServiceError("Gmail message analysis failed") from exc

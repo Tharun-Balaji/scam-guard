@@ -3,14 +3,35 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
+
 # Get project root directory
 PROJECT_ROOT = Path(__file__).parent
 
 # Load environment variables from .env file
 load_dotenv(PROJECT_ROOT / ".env")
 
+
+def get_setting(name: str, default: str | None = None) -> str | None:
+    """Read an environment variable first, then the matching Streamlit secret."""
+    value = os.getenv(name)
+    if value:
+        return value
+
+    try:
+        value = st.secrets.get(name)
+    except StreamlitSecretNotFoundError:
+        return default
+
+    return str(value) if value else default
+
+
 # API Configuration
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_API_KEY = get_setting("GEMINI_API_KEY")
+GMAIL_CLIENT_ID = get_setting("GMAIL_CLIENT_ID")
+GMAIL_CLIENT_SECRET = get_setting("GMAIL_CLIENT_SECRET")
+GMAIL_REDIRECT_URI = get_setting("GMAIL_REDIRECT_URI")
 
 # LLM Settings
 DEFAULT_MODEL = os.getenv("DEFAULT_MODEL", "gemini-3.5-flash-lite")
